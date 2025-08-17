@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Binance Volume Watcher</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0d47a1" />
+  <script>
+    let ws;
+    let symbol = "BTCUSDT";
+    let interval = "1m";
+    let volumeThreshold = 1000;
+
+    async function connect() {
+      if (ws) ws.close();
+      const url = `wss://stream.binance.com:9443/ws/${symbol.toLowerCase()}@kline_${interval}`;
+      ws = new WebSocket(url);
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.k && data.k.v) {
+          const vol = parseFloat(data.k.v);
+          document.getElementById("volume").textContent = vol.toFixed(2);
+          if (vol >= volumeThreshold) {
+            notifyUser(`Volume alto detectado em ${symbol}: ${vol}`);
+          }
+        }
+      };
+    }
+
+    function notifyUser(message) {
+      if (Notification.permission === "granted") {
+        new Notification("Binance Volume Watcher", { body: message, icon: "icon-192.png" });
+      }
+    }
+
+    function updateSettings() {
+      symbol = document.getElementById("symbol").value;
+      interval = document.getElementById("interval").value;
+      volumeThreshold = parseFloat(document.getElementById("threshold").value);
+      connect();
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("service-worker.js");
+    }
+
+    window.onload = () => {
+      if ("Notification" in window && Notification.permission !== "granted") {
+        Notification.requestPermission();
+      }
+      connect();
+    };
+  </script>
+</head>
+<body style="font-family: Arial; text-align: center; padding: 20px;">
+  <h1>📊 Binance Volume Watcher</h1>
+
+  <div>
+    <label>Par: </label>
+    <input id="symbol" value="BTCUSDT" />
+  </div>
+
+  <div>
+    <label>Intervalo: </label>
+    <select id="interval">
+      <option value="1m">1m</option>
+      <option value="5m">5m</option>
+      <option value="15m">15m</option>
+      <option value="1h">1h</option>
+      <option value="4h">4h</option>
+      <option value="1d">1d</option>
+    </select>
+  </div>
+
+  <div>
+    <label>Volume mínimo: </label>
+    <input id="threshold" type="number" value="1000" />
+  </div>
+
+  <button onclick="updateSettings()">Atualizar</button>
+
+  <h2>Volume atual: <span id="volume">-</span></h2>
+</body>
+</html>
